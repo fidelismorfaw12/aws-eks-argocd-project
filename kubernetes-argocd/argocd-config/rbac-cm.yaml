@@ -1,0 +1,53 @@
+# -----------------------------------------------------------------------------
+# Argo CD RBAC Configuration
+#
+# This ConfigMap defines who can do what in Argo CD.
+# The policy format is: p, <subject>, <resource>, <action>, <object>, <effect>
+#
+# Subjects can be:
+#   - role:<name>     (built-in or custom role)
+#   - group:<name>    (SSO/OIDC group)
+#   - sso:<provider>:<email>  (specific SSO user)
+# -----------------------------------------------------------------------------
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: argocd-rbac-cm
+  namespace: argocd
+  labels:
+    app.kubernetes.io/name: argocd-rbac-cm
+    app.kubernetes.io/part-of: argocd
+data:
+  # Default policy: all authenticated users get read-only access
+  policy.default: "role:readonly"
+
+  # Custom policy CSV
+  policy.csv: |
+    # ── Platform Admins ────────────────────────────────────────────────────
+    # Full access to everything
+    p, role:platform-admin, applications, *, */*, allow
+    p, role:platform-admin, clusters, get, *, allow
+    p, role:platform-admin, repositories, *, *, allow
+    p, role:platform-admin, projects, *, *, allow
+    p, role:platform-admin, logs, get, *, allow
+    p, role:platform-admin, exec, *, *, allow
+
+    # ── Developer Role ─────────────────────────────────────────────────────
+    # Can sync and manage applications in their projects only
+    p, role:developer, applications, get, */*, allow
+    p, role:developer, applications, sync, */*, allow
+    p, role:developer, applications, action/*, */*, allow
+    p, role:developer, logs, get, */*, allow
+
+    # ── Viewer Role ────────────────────────────────────────────────────────
+    # Read-only access (also covered by policy.default)
+    p, role:viewer, applications, get, */*, allow
+    p, role:viewer, projects, get, *, allow
+    p, role:viewer, repositories, get, *, allow
+    p, role:viewer, clusters, get, *, allow
+
+    # ── Group Mappings (SSO) ───────────────────────────────────────────────
+    # Map SSO groups to Argo CD roles
+    # g, platform-admins, role:platform-admin
+    # g, developers, role:developer
+    # g, viewers, role:viewer

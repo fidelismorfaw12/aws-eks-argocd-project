@@ -1,0 +1,20 @@
+apiVersion: v2
+name: argocd-platform
+description: Umbrella Helm chart to deploy Argo CD on AWS EKS with IRSA and HA configuration
+type: application
+version: 1.0.0
+appVersion: "2.13.0"
+maintainers:
+  - name: platform-team
+keywords:
+  - argocd
+  - gitops
+  - eks
+  - irsa
+home: https://argoproj.github.io/argo-cd/
+sources:
+  - https://github.com/argoproj/argo-helm/tree/main/charts/argo-cd
+dependencies:
+  - name: argo-cd
+    version: "7.7.16"
+    repository: "https://argoproj.github.io/argo-helm"

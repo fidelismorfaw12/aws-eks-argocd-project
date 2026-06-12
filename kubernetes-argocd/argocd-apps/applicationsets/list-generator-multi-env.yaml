@@ -1,0 +1,80 @@
+# -----------------------------------------------------------------------------
+# ApplicationSet: List Generator for Multi-Environment
+#
+# This ApplicationSet deploys the same application to multiple
+# environments (dev, staging, production) using the List generator.
+# Each list element provides environment-specific values that are
+# substituted into the Application template.
+#
+# Generator: List
+# How it works:
+#   1. You define a static list of environments with their values
+#   2. Each list element generates one Application
+#   3. Template variables like {{ environment }} are replaced per-element
+#
+# Use case: Promote the same app through dev → staging → production
+# -----------------------------------------------------------------------------
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: guestbook-multi-env
+  namespace: argocd
+spec:
+  generators:
+    - list:
+        elements:
+          - environment: dev
+            namespace: dev
+            replicas: "1"
+            autoSync: "true"
+            selfHeal: "true"
+            syncWave: "0"
+          - environment: staging
+            namespace: staging
+            replicas: "2"
+            autoSync: "true"
+            selfHeal: "true"
+            syncWave: "5"
+          - environment: production
+            namespace: production
+            replicas: "3"
+            autoSync: "false"
+            selfHeal: "false"
+            syncWave: "10"
+
+  template:
+    metadata:
+      name: "guestbook-{{ environment }}"
+      labels:
+        app.kubernetes.io/name: guestbook
+        app.kubernetes.io/environment: "{{ environment }}"
+      annotations:
+        argocd.argoproj.io/sync-wave: "{{ syncWave }}"
+
+    spec:
+      project: applications
+
+      source:
+        repoURL: https://github.com/argoproj/argocd-example-apps.git
+        targetRevision: HEAD
+        path: guestbook
+        kustomize:
+          patches:
+            - target:
+                kind: Deployment
+                name: guestbook-ui
+              patch: |
+                - op: replace
+                  path: /spec/replicas
+                  value: {{ replicas }}
+
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: "{{ namespace }}"
+
+      syncPolicy:
+        automated:
+          prune: "{{ autoSync }}"
+          selfHeal: "{{ selfHeal }}"
+        syncOptions:
+          - CreateNamespace=true

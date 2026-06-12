@@ -1,0 +1,81 @@
+# -----------------------------------------------------------------------------
+# AppProject: applications
+#
+# The "applications" project owns all user-facing application deployments.
+# Developers can sync and manage their apps within this project.
+# Source repos are restricted to application repositories.
+# Destinations are restricted to specific namespaces.
+# -----------------------------------------------------------------------------
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: applications
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  description: "User-facing applications (microservices, web apps, APIs)"
+
+  # ── Source Repositories ────────────────────────────────────────────────
+  sourceRepos:
+    - "*"  # Allow all repos (restrict in production to specific org repos)
+
+  # ── Destination Clusters/Namespace ─────────────────────────────────────
+  destinations:
+    - namespace: "default"
+      server: https://kubernetes.default.svc
+    - namespace: "dev"
+      server: https://kubernetes.default.svc
+    - namespace: "staging"
+      server: https://kubernetes.default.svc
+    - namespace: "production"
+      server: https://kubernetes.default.svc
+    - namespace: "guestbook"
+      server: https://kubernetes.default.svc
+
+  # ── Cluster Resource Blacklist ─────────────────────────────────────────
+  # Prevent application teams from creating cluster-scoped resources
+  clusterResourceBlacklist:
+    - group: "*"
+      kind: "*"
+
+  # ── Namespace Resource Whitelist ───────────────────────────────────────
+  # Allow common workload resources
+  namespaceResourceWhitelist:
+    - group: ""
+      kind: Deployment
+    - group: ""
+      kind: Service
+    - group: ""
+      kind: ConfigMap
+    - group: ""
+      kind: Secret
+    - group: ""
+      kind: Ingress
+    - group: "apps"
+      kind: Deployment
+    - group: "apps"
+      kind: StatefulSet
+    - group: "networking.k8s.io"
+      kind: Ingress
+    - group: "autoscaling"
+      kind: HorizontalPodAutoscaler
+
+  # ── Project Roles ──────────────────────────────────────────────────────
+  roles:
+    - name: developer
+      description: "Developer role with sync access to application resources"
+      policies:
+        - p, proj:applications:developer, applications, get, applications/*, allow
+        - p, proj:applications:developer, applications, sync, applications/*, allow
+        - p, proj:applications:developer, applications, action/*, applications/*, allow
+        - p, proj:applications:developer, logs, get, applications/*, allow
+      groups:
+        - developers
+
+    - name: viewer
+      description: "Read-only access to application resources"
+      policies:
+        - p, proj:applications:viewer, applications, get, applications/*, allow
+      groups:
+        - viewers

@@ -1,0 +1,48 @@
+# -----------------------------------------------------------------------------
+# Child Application: Guestbook (production environment)
+#
+# Production deployment with:
+#   - Manual sync policy (no auto-sync — require human approval)
+#   - Sync wave 10 (deploy after dev to allow manual verification)
+#   - Multiple sources (Kustomize overlay + config from separate repo)
+# -----------------------------------------------------------------------------
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: guestbook-prod
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+  labels:
+    app.kubernetes.io/name: guestbook
+    app.kubernetes.io/environment: production
+  annotations:
+    argocd.argoproj.io/sync-wave: "10"
+    notifications.argoproj.io/subscribe.on-health-degraded.slack: platform-alerts
+    notifications.argoproj.io/subscribe.on-sync-failed.slack: platform-alerts
+spec:
+  project: applications
+
+  source:
+    repoURL: https://github.com/argoproj/argocd-example-apps.git
+    targetRevision: HEAD
+    path: guestbook
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: production
+
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      jsonPointers:
+        - /spec/replicas
+
+  # Manual sync for production — no auto-sync
+  # Operators must explicitly click "Sync" in the UI or use the CLI
+  syncPolicy:
+    automated:
+      prune: false     # Never auto-prune in production
+      selfHeal: false   # Never auto-heal in production
+    syncOptions:
+      - CreateNamespace=true

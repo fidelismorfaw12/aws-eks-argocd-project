@@ -1,0 +1,7 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - git-directory-generator.yaml
+  - list-generator-multi-env.yaml
+  - cluster-generator.yaml

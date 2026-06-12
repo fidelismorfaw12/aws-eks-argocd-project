@@ -1,0 +1,157 @@
+# -----------------------------------------------------------------------------
+# values.yaml – Argo CD Production-Ready Helm Configuration
+# -----------------------------------------------------------------------------
+
+# ── Argo CD Global Settings ─────────────────────────────────────────────
+
+global:
+  domain: argocd.example.com
+
+# ── Server (UI + API) ───────────────────────────────────────────────────
+server:
+  replicas: 2
+
+  # Service configuration — NodePort needed for ALB Ingress
+  service:
+    type: NodePort
+
+  # Ingress configuration (uncomment for ALB or NGINX)
+  # ingress:
+  #   enabled: true
+  #   ingressClassName: alb
+  #   annotations:
+  #     alb.ingress.kubernetes.io/scheme: internet-facing
+  #     alb.ingress.kubernetes.io/target-type: ip
+  #     alb.ingress.kubernetes.io/listen-ports: '[{"HTTPS":443}]'
+  #     alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:us-east-1:123456789012:certificate/xxx
+  #   hosts:
+  #     - argocd.example.com
+  #   tls:
+  #     - hosts:
+  #         - argocd.example.com
+  #       secretName: argocd-server-tls
+
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+  # IRSA annotation — will be set by the install script
+  serviceAccount:
+    annotations:
+      # eks.amazonaws.com/role-arn: arn:aws:iam::123456789012:role/eks-argocd-argocd-server
+      {}
+
+  # Enable GRPC for Argo CD CLI
+  extensions:
+    enabled: false
+
+# ── Application Controller ──────────────────────────────────────────────
+controller:
+  replicas: 1
+
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi
+
+  # IRSA annotation
+  serviceAccount:
+    annotations:
+      # eks.amazonaws.com/role-arn: arn:aws:iam::123456789012:role/eks-argocd-argocd-controller
+      {}
+
+# ── Repo Server ─────────────────────────────────────────────────────────
+repoServer:
+  replicas: 2
+
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+  # IRSA annotation
+  serviceAccount:
+    annotations:
+      # eks.amazonaws.com/role-arn: arn:aws:iam::123456789012:role/eks-argocd-argocd-repo-server
+      {}
+
+  # Enable HPA for production autoscaling
+  autoscaling:
+    enabled: false
+    minReplicas: 2
+    maxReplicas: 5
+    targetCPUUtilizationPercentage: 80
+
+# ── Redis ────────────────────────────────────────────────────────────────
+redis:
+  enabled: true
+
+# For HA mode, use redis-ha instead:
+# redis:
+#   enabled: false
+# redis-ha:
+#   enabled: true
+
+# ── Dex (SSO / OIDC) ────────────────────────────────────────────────────
+dex:
+  enabled: true
+
+# ── Notifications ────────────────────────────────────────────────────────
+notifications:
+  enabled: true
+
+# ── ApplicationSet Controller ────────────────────────────────────────────
+applicationSet:
+  enabled: true
+  replicas: 1
+
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+# ── Configs ──────────────────────────────────────────────────────────────
+configs:
+  # General Argo CD configuration
+  params:
+    server.insecure: false
+
+  # RBAC configuration
+  rbac:
+    policy.default: "role:readonly"
+    # policy.csv: |
+    #   p, role:admin, applications, *, */*, allow
+    #   p, role:admin, clusters, get, *, allow
+    #   p, role:admin, repositories, *, *, allow
+    #   p, role:admin, logs, get, *, allow
+
+  # Repository credentials (for private Git repos)
+  # credentialTemplates:
+  #   ssh-creds:
+  #     url: git@github.com
+  #     sshPrivateKey: |
+  #       -----BEGIN OPENSSH PRIVATE KEY-----
+  #       ...
+  #       -----END OPENSSH PRIVATE KEY-----
+
+  # Known Git repositories
+  repositories:
+    argocd-example-apps:
+      url: https://github.com/argoproj/argocd-example-apps.git
+      type: git
+    # your-private-repo:
+    #   url: https://github.com/your-org/your-repo.git
+    #   type: git

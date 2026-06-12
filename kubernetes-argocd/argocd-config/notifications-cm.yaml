@@ -1,0 +1,86 @@
+# -----------------------------------------------------------------------------
+# Argo CD Notification Configuration
+#
+# Configures Argo CD to send notifications on application state changes
+# (e.g. sync failed, health degraded, sync succeeded).
+# Supports Slack, Email, Microsoft Teams, Webhook, and more.
+# -----------------------------------------------------------------------------
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: argocd-notifications-cm
+  namespace: argocd
+  labels:
+    app.kubernetes.io/name: argocd-notifications-cm
+    app.kubernetes.io/part-of: argocd
+data:
+  # ── Notification Templates ─────────────────────────────────────────────
+  template.app-sync-failed: |
+    email:
+      subject: "[Argo CD] {{ .app.metadata.name }} sync failed"
+    message: |
+      Application {{ .app.metadata.name }} in project {{ .app.spec.project }}
+      has failed to sync.
+
+      Sync Status: {{ .app.status.sync.status }}
+      Health Status: {{ .app.status.health.status }}
+      Error: {{ .app.status.conditions | toJson }}
+
+  template.app-health-degraded: |
+    email:
+      subject: "[Argo CD] {{ .app.metadata.name }} health degraded"
+    message: |
+      Application {{ .app.metadata.name }} in project {{ .app.spec.project }}
+      health has degraded.
+
+      Health Status: {{ .app.status.health.status }}
+      Health Message: {{ .app.status.health.message }}
+
+  template.app-sync-succeeded: |
+    email:
+      subject: "[Argo CD] {{ .app.metadata.name }} sync succeeded"
+    message: |
+      Application {{ .app.metadata.name }} synced successfully.
+
+      Sync Revision: {{ .app.status.sync.revision }}
+      Sync Status: {{ .app.status.sync.status }}
+
+  # ── Notification Triggers ──────────────────────────────────────────────
+  trigger.on-sync-failed: |
+    - description: Application sync failed
+      oncePer: app.status.sync.revision
+      send:
+        - app-sync-failed
+      when: app.status.sync.status == 'Failed'
+
+  trigger.on-health-degraded: |
+    - description: Application health degraded
+      oncePer: app.status.operationState.syncResult.revision
+      send:
+        - app-health-degraded
+      when: app.status.health.status == 'Degraded'
+
+  trigger.on-sync-succeeded: |
+    - description: Application sync succeeded
+      oncePer: app.status.sync.revision
+      send:
+        - app-sync-succeeded
+      when: app.status.sync.status == 'Synced'
+
+  # ── Notification Services (configure your own) ─────────────────────────
+  # service.slack: |
+  #   token: $slack-token
+  # service.email: |
+  #   host: smtp.example.com
+  #   port: 587
+  #   from: argocd@example.com
+  #   username: argocd@example.com
+  #   password: $email-password
+
+  # ── Default Subscriptions ──────────────────────────────────────────────
+  defaultSubscriptions: |
+    - trigger:
+        - on-health-degraded
+        - on-sync-failed
+      recipients:
+        - slack:platform-alerts

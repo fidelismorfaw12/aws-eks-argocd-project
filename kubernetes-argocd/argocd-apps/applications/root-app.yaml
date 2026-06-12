@@ -1,0 +1,55 @@
+# -----------------------------------------------------------------------------
+# Root Application – App of Apps Pattern
+#
+# This is the single "root" Application that Argo CD watches. It points to
+# a directory containing other Application manifests. When you add a new
+# child Application YAML to that directory, Argo CD automatically discovers
+# and deploys it.
+#
+# This pattern allows you to manage ALL Argo CD applications declaratively
+# through Git — no `argocd app create` CLI commands needed.
+#
+# IMPORTANT: Do NOT set automated.prune=true on this root app, otherwise
+# deleting a child Application YAML from Git will also delete all resources
+# managed by that child Application.
+# -----------------------------------------------------------------------------
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: root-apps
+  namespace: argocd
+  # This finalizer ensures that when the root app is deleted, all child
+  # apps are cleaned up in the correct order
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+  labels:
+    app.kubernetes.io/name: root-apps
+    app.kubernetes.io/component: app-of-apps
+  annotations:
+    # Sync wave -10 ensures this app is deployed before everything else
+    argocd.argoproj.io/sync-wave: "-10"
+spec:
+  project: platform
+
+  source:
+    repoURL: https://github.com/argoproj/argocd-example-apps.git
+    targetRevision: HEAD
+    path: apps  # This directory contains child Application YAMLs
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+
+  syncPolicy:
+    automated:
+      prune: false    # Never auto-prune the root app
+      selfHeal: true   # Auto-heal if the root app drifts from Git
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+    retry:
+      limit: 3
+      backoff:
+        duration: 5s
+        factor: 2
+        maxDuration: 3m

@@ -1,0 +1,58 @@
+# -----------------------------------------------------------------------------
+# ApplicationSet: Git Directory Generator
+#
+# This ApplicationSet automatically discovers directories in a Git
+# repository and creates one Argo CD Application per directory.
+# When you add a new directory with Kustomize/Helm manifests, Argo CD
+# will automatically pick it up without any manual configuration.
+#
+# Generator: Git Directory
+# How it works:
+#   1. Argo CD scans the Git repo at the specified path
+#   2. Each subdirectory matching the directory pattern becomes an Application
+#   3. The {{ path.basename }} template variable is replaced with the dir name
+#
+# Use case: Deploy all microservices from a mono-repo automatically
+# -----------------------------------------------------------------------------
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: microservices-git-dir
+  namespace: argocd
+spec:
+  generators:
+    - git:
+        repoURL: https://github.com/argoproj/argocd-example-apps.git
+        revision: HEAD
+        directories:
+          - path: "*"
+          # Exclude directories that are not applications
+          - path: "docs"
+            exclude: true
+          - path: ".github"
+            exclude: true
+
+  template:
+    metadata:
+      name: "{{ path.basename }}"
+      labels:
+        app.kubernetes.io/name: "{{ path.basename }}"
+        app.kubernetes.io/managed-by: applicationset
+    spec:
+      project: applications
+
+      source:
+        repoURL: https://github.com/argoproj/argocd-example-apps.git
+        targetRevision: HEAD
+        path: "{{ path }}"
+
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: "{{ path.basename }}"
+
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true

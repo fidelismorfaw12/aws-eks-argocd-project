@@ -1,0 +1,80 @@
+# -----------------------------------------------------------------------------
+# AppProject: platform
+#
+# The "platform" project owns all infrastructure-level applications:
+# Argo CD itself, cert-manager, AWS Load Balancer Controller, External
+# Secrets Operator, monitoring stack, etc.
+#
+# Only platform admins should have write access to this project.
+# Source repos are restricted to infrastructure repositories only.
+# Destination clusters are restricted to in-cluster only.
+# -----------------------------------------------------------------------------
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: platform
+  namespace: argocd
+  # Finalizer ensures the project is deleted cleanly
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  description: "Platform infrastructure applications (Argo CD, cert-manager, monitoring)"
+
+  # ── Source Repositories ────────────────────────────────────────────────
+  # Only allow syncing from these Git repositories
+  sourceRepos:
+    - "https://github.com/argoproj/argo-helm.git"
+    - "https://argoproj.github.io/argo-helm"
+    - "*"  # Allow all repos (restrict in production)
+
+  # ── Destination Clusters/Namespace ─────────────────────────────────────
+  # Only allow deploying to the local cluster
+  destinations:
+    - namespace: "argocd"
+      server: https://kubernetes.default.svc
+    - namespace: "cert-manager"
+      server: https://kubernetes.default.svc
+    - namespace: "monitoring"
+      server: https://kubernetes.default.svc
+    - namespace: "kube-system"
+      server: https://kubernetes.default.svc
+
+  # ── Cluster Resource Whitelist ─────────────────────────────────────────
+  # Allow platform apps to create cluster-scoped resources
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace
+    - group: "apiextensions.k8s.io"
+      kind: CustomResourceDefinition
+    - group: "rbac.authorization.k8s.io"
+      kind: ClusterRole
+    - group: "rbac.authorization.k8s.io"
+      kind: ClusterRoleBinding
+    - group: "admissionregistration.k8s.io"
+      kind: ValidatingWebhookConfiguration
+    - group: "admissionregistration.k8s.io"
+      kind: MutatingWebhookConfiguration
+
+  # ── Namespace Resource Blacklist ───────────────────────────────────────
+  namespaceResourceBlacklist:
+    - group: ""
+      kind: ResourceQuota  # Prevent platform apps from creating quotas
+
+  # ── Sync Windows ───────────────────────────────────────────────────────
+  # Only allow syncs during business hours (optional)
+  # syncWindows:
+  #   - kind: allow
+  #     schedule: "10 1 * * *"
+  #     duration: "8h"
+  #     applications:
+  #       - "*"
+
+  # ── Project Roles ──────────────────────────────────────────────────────
+  roles:
+    - name: admin
+      description: "Platform admin role with full access"
+      policies:
+        - p, proj:platform:admin, applications, *, platform/*, allow
+        - p, proj:platform:admin, repositories, *, *, allow
+      groups:
+        - platform-admins

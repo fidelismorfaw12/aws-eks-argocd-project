@@ -1,0 +1,47 @@
+# -----------------------------------------------------------------------------
+# Argo CD OIDC / SSO Configuration
+#
+# This ConfigMap configures Argo CD to use an OIDC provider (e.g. AWS
+# IAM Identity Center, Okta, Auth0, Keycloak) for user authentication.
+#
+# IMPORTANT: After configuring SSO, disable the admin user by setting
+# `admin.enabled: "false"` in the argocd-cm ConfigMap.
+# -----------------------------------------------------------------------------
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: argocd-oidc-config
+  namespace: argocd
+  labels:
+    app.kubernetes.io/name: argocd-oidc-config
+    app.kubernetes.io/part-of: argocd
+data:
+  # ── OIDC Configuration (uncomment and fill in your provider details) ───
+  # url: https://argocd.example.com
+  # oidc.config: |
+  #   name: Okta
+  #   issuer: https://your-org.okta.com/oauth2/default
+  #   clientID: your-client-id
+  #   clientSecret: $oidc:okta-client-secret
+  #   requestedScopes:
+  #     - openid
+  #     - profile
+  #     - email
+  #     - groups
+  #   requestedIDTokenClaims:
+  #     groups:
+  #       essential: true
+
+  # ── AWS IAM Identity Center (SSO) Example ──────────────────────────────
+  # oidc.config: |
+  #   name: AWS IAM Identity Center
+  #   issuer: https://identitycenter.us-east-1.amazonaws.com/sso-instance-id
+  #   clientID: your-sso-client-id
+  #   clientSecret: $oidc:aws-sso-client-secret
+  #   requestedScopes:
+  #     - openid
+  #     - profile
+  #     - email
+
+  # ── Disable admin user after SSO is configured ─────────────────────────
+  # admin.enabled: "false"

@@ -1,0 +1,54 @@
+# -----------------------------------------------------------------------------
+# ApplicationSet: Cluster Generator (Multi-Cluster)
+#
+# This ApplicationSet deploys an application to ALL clusters registered
+# with Argo CD. When you register a new cluster, this ApplicationSet
+# automatically creates an Application for it.
+#
+# Generator: Cluster
+# How it works:
+#   1. Argo CD queries its internal cluster list
+#   2. One Application is generated per registered cluster
+#   3. {{ name }} and {{ server }} are replaced with cluster details
+#
+# Use case: Deploy a monitoring agent or platform service to all clusters
+# -----------------------------------------------------------------------------
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: cluster-wide-app
+  namespace: argocd
+spec:
+  generators:
+    - clusters:
+        selector:
+          matchLabels:
+            argocd.argoproj.io/secret-type: cluster
+            # Only target clusters with this label
+            # environment: production
+
+  template:
+    metadata:
+      name: "platform-app-{{ name }}"
+      labels:
+        app.kubernetes.io/name: platform-app
+        app.kubernetes.io/cluster: "{{ name }}"
+
+    spec:
+      project: platform
+
+      source:
+        repoURL: https://github.com/argoproj/argocd-example-apps.git
+        targetRevision: HEAD
+        path: guestbook
+
+      destination:
+        server: "{{ server }}"
+        namespace: platform-app
+
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true

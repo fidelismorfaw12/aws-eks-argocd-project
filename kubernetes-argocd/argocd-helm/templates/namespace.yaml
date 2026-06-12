@@ -1,0 +1,13 @@
+# -----------------------------------------------------------------------------
+# Namespace for Argo CD
+# -----------------------------------------------------------------------------
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ include "argocd-platform.namespace" . }}
+  labels:
+    app.kubernetes.io/name: argocd
+    app.kubernetes.io/part-of: {{ .Chart.Name }}
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted

@@ -1,0 +1,60 @@
+# -----------------------------------------------------------------------------
+# Child Application: Guestbook (dev environment)
+#
+# This is a child Application managed by the root-app (App of Apps).
+# It deploys the guestbook application to the dev namespace using
+# Kustomize with the dev overlay.
+#
+# Sync wave 0 = standard deployment order (after CRDs at wave -2)
+# -----------------------------------------------------------------------------
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: guestbook-dev
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+  labels:
+    app.kubernetes.io/name: guestbook
+    app.kubernetes.io/environment: dev
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+    # Notifications: subscribe to health/sync alerts
+    notifications.argoproj.io/subscribe.on-health-degraded.slack: platform-alerts
+    notifications.argoproj.io/subscribe.on-sync-failed.slack: platform-alerts
+spec:
+  project: applications
+
+  source:
+    repoURL: https://github.com/argoproj/argocd-example-apps.git
+    targetRevision: HEAD
+    path: guestbook
+    kustomize:
+      namePrefix: dev-
+      nameSuffix: -dev
+      images:
+        - gcr.io/heptio-images/ks-guestbook-demo:0.2
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: dev
+
+  # Ignore differences in replica count (HPA may change it)
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      jsonPointers:
+        - /spec/replicas
+
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+    retry:
+      limit: 3
+      backoff:
+        duration: 5s
+        factor: 2
+        maxDuration: 3m

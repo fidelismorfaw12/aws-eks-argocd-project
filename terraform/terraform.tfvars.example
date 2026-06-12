@@ -1,0 +1,41 @@
+# -----------------------------------------------------------------------------
+# terraform.tfvars – Example variable overrides
+# Copy this file to terraform.tfvars and update values for your environment
+# -----------------------------------------------------------------------------
+
+aws_region   = "us-east-1"
+project_name = "eks-argocd"
+environment  = "dev"
+
+# VPC
+vpc_cidr             = "10.0.0.0/16"
+availability_zones   = ["us-east-1a", "us-east-1b", "us-east-1c"]
+private_subnet_cidrs = ["10.0.1.0/24", "10.0.2.0/24", "10.0.3.0/24"]
+public_subnet_cidrs  = ["10.0.101.0/24", "10.0.102.0/24", "10.0.103.0/24"]
+single_nat_gateway   = true
+
+# EKS
+cluster_name                   = "argocd-cluster"
+cluster_version                = "1.31"
+cluster_endpoint_public_access = true
+
+# Node Groups
+node_group_desired_size   = 3
+node_group_min_size       = 2
+node_group_max_size       = 6
+node_group_instance_types = ["m6i.large"]
+node_group_capacity_type  = "ON_DEMAND"
+
+# Argo CD
+argocd_namespace            = "argocd"
+argocd_helm_chart_version   = "7.7.16"
+argocd_server_replicas      = 2
+argocd_repo_server_replicas = 2
+
+# Git Repository (change to your own)
+git_repo_url = "https://github.com/argoproj/argocd-example-apps.git"
+git_revision = "HEAD"
+
+# ECR
+create_ecr_repository = true
+ecr_repository_name   = "guestbook"
